@@ -15,6 +15,20 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /users/login`.
     /// - Remark: Generated from `#/paths//users/login/post`.
     func postUsersLogin(_ input: Operations.PostUsersLogin.Input) async throws -> Operations.PostUsersLogin.Output
+    /// Renovar a sessão com o refresh token
+    ///
+    /// Devolve um JWT novo e um refresh token novo. O refresh token enviado deixa de valer (rotação)
+    ///
+    /// - Remark: HTTP `POST /users/refresh`.
+    /// - Remark: Generated from `#/paths//users/refresh/post`.
+    func postUsersRefresh(_ input: Operations.PostUsersRefresh.Input) async throws -> Operations.PostUsersRefresh.Output
+    /// Encerrar a sessão do aparelho
+    ///
+    /// Invalida o refresh token. Um token desconhecido também responde 204
+    ///
+    /// - Remark: HTTP `POST /users/logout`.
+    /// - Remark: Generated from `#/paths//users/logout/post`.
+    func postUsersLogout(_ input: Operations.PostUsersLogout.Input) async throws -> Operations.PostUsersLogout.Output
     /// Obter informações do usuário autenticado
     ///
     /// - Remark: HTTP `GET /users/me`.
@@ -58,6 +72,13 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /cards/user-cards`.
     /// - Remark: Generated from `#/paths//cards/user-cards/get`.
     func getCardsUserCards(_ input: Operations.GetCardsUserCards.Input) async throws -> Operations.GetCardsUserCards.Output
+    /// Resumo do crédito por cartão num mês
+    ///
+    /// Para cada cartão com crédito: gastos no crédito com data no mês (a fatura do mês seguinte), tudo que está pendente e o teto. Sem month, usa o mês atual
+    ///
+    /// - Remark: HTTP `GET /cards/credit-summary`.
+    /// - Remark: Generated from `#/paths//cards/credit-summary/get`.
+    func getCardsCreditSummary(_ input: Operations.GetCardsCreditSummary.Input) async throws -> Operations.GetCardsCreditSummary.Output
     /// Atualizar dados de um cartão
     ///
     /// - Remark: HTTP `PATCH /cards/update`.
@@ -342,6 +363,30 @@ extension APIProtocol {
             body: body
         ))
     }
+    /// Renovar a sessão com o refresh token
+    ///
+    /// Devolve um JWT novo e um refresh token novo. O refresh token enviado deixa de valer (rotação)
+    ///
+    /// - Remark: HTTP `POST /users/refresh`.
+    /// - Remark: Generated from `#/paths//users/refresh/post`.
+    internal func postUsersRefresh(
+        headers: Operations.PostUsersRefresh.Input.Headers = .init(),
+        body: Operations.PostUsersRefresh.Input.Body
+    ) async throws -> Operations.PostUsersRefresh.Output {
+        try await postUsersRefresh(Operations.PostUsersRefresh.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Encerrar a sessão do aparelho
+    ///
+    /// Invalida o refresh token. Um token desconhecido também responde 204
+    ///
+    /// - Remark: HTTP `POST /users/logout`.
+    /// - Remark: Generated from `#/paths//users/logout/post`.
+    internal func postUsersLogout(body: Operations.PostUsersLogout.Input.Body) async throws -> Operations.PostUsersLogout.Output {
+        try await postUsersLogout(Operations.PostUsersLogout.Input(body: body))
+    }
     /// Obter informações do usuário autenticado
     ///
     /// - Remark: HTTP `GET /users/me`.
@@ -416,6 +461,21 @@ extension APIProtocol {
     /// - Remark: Generated from `#/paths//cards/user-cards/get`.
     internal func getCardsUserCards() async throws -> Operations.GetCardsUserCards.Output {
         try await getCardsUserCards(Operations.GetCardsUserCards.Input())
+    }
+    /// Resumo do crédito por cartão num mês
+    ///
+    /// Para cada cartão com crédito: gastos no crédito com data no mês (a fatura do mês seguinte), tudo que está pendente e o teto. Sem month, usa o mês atual
+    ///
+    /// - Remark: HTTP `GET /cards/credit-summary`.
+    /// - Remark: Generated from `#/paths//cards/credit-summary/get`.
+    internal func getCardsCreditSummary(
+        query: Operations.GetCardsCreditSummary.Input.Query = .init(),
+        headers: Operations.GetCardsCreditSummary.Input.Headers = .init()
+    ) async throws -> Operations.GetCardsCreditSummary.Output {
+        try await getCardsCreditSummary(Operations.GetCardsCreditSummary.Input(
+            query: query,
+            headers: headers
+        ))
     }
     /// Atualizar dados de um cartão
     ///

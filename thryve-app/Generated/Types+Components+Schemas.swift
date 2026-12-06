@@ -12,6 +12,7 @@ extension Components {
             internal enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
                 case unauthorized = "UNAUTHORIZED"
                 case invalidCredentials = "INVALID_CREDENTIALS"
+                case invalidRefreshToken = "INVALID_REFRESH_TOKEN"
                 case forbidden = "FORBIDDEN"
                 case validationError = "VALIDATION_ERROR"
                 case invalidJson = "INVALID_JSON"
@@ -403,12 +404,156 @@ extension Components {
                 case isActive
             }
         }
+        /// - Remark: Generated from `#/components/schemas/RefreshTokenInput`.
+        internal struct RefreshTokenInput: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/RefreshTokenInput/refreshToken`.
+            internal var refreshToken: Swift.String
+            /// Creates a new `RefreshTokenInput`.
+            ///
+            /// - Parameters:
+            ///   - refreshToken:
+            internal init(refreshToken: Swift.String) {
+                self.refreshToken = refreshToken
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case refreshToken
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/RefreshTokenResponse`.
+        internal struct RefreshTokenResponse: Codable, Hashable, Sendable {
+            /// JWT novo, expira em 1h
+            ///
+            /// - Remark: Generated from `#/components/schemas/RefreshTokenResponse/token`.
+            internal var token: Swift.String
+            /// Refresh token novo: o enviado deixa de valer
+            ///
+            /// - Remark: Generated from `#/components/schemas/RefreshTokenResponse/refreshToken`.
+            internal var refreshToken: Swift.String
+            /// Creates a new `RefreshTokenResponse`.
+            ///
+            /// - Parameters:
+            ///   - token: JWT novo, expira em 1h
+            ///   - refreshToken: Refresh token novo: o enviado deixa de valer
+            internal init(
+                token: Swift.String,
+                refreshToken: Swift.String
+            ) {
+                self.token = token
+                self.refreshToken = refreshToken
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case token
+                case refreshToken
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/CreditCardSummary`.
+        internal struct CreditCardSummary: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/CreditCardSummary/id`.
+            internal var id: Swift.Int
+            /// - Remark: Generated from `#/components/schemas/CreditCardSummary/name`.
+            internal var name: Swift.String
+            /// - Remark: Generated from `#/components/schemas/CreditCardSummary/lastFourDigits`.
+            internal var lastFourDigits: Swift.String
+            /// - Remark: Generated from `#/components/schemas/CreditCardSummary/cardFlag`.
+            internal var cardFlag: Swift.Int
+            /// - Remark: Generated from `#/components/schemas/CreditCardSummary/limit`.
+            internal var limit: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/CreditCardSummary/spendingCap`.
+            internal var spendingCap: Swift.String?
+            /// Gastos no crédito com data no mês (pagos ou não): a fatura do mês seguinte
+            ///
+            /// - Remark: Generated from `#/components/schemas/CreditCardSummary/monthSpent`.
+            internal var monthSpent: Swift.String
+            /// Tudo pendente no crédito, de qualquer mês, inclusive parcelas futuras
+            ///
+            /// - Remark: Generated from `#/components/schemas/CreditCardSummary/pendingTotal`.
+            internal var pendingTotal: Swift.String
+            /// Creates a new `CreditCardSummary`.
+            ///
+            /// - Parameters:
+            ///   - id:
+            ///   - name:
+            ///   - lastFourDigits:
+            ///   - cardFlag:
+            ///   - limit:
+            ///   - spendingCap:
+            ///   - monthSpent: Gastos no crédito com data no mês (pagos ou não): a fatura do mês seguinte
+            ///   - pendingTotal: Tudo pendente no crédito, de qualquer mês, inclusive parcelas futuras
+            internal init(
+                id: Swift.Int,
+                name: Swift.String,
+                lastFourDigits: Swift.String,
+                cardFlag: Swift.Int,
+                limit: Swift.String? = nil,
+                spendingCap: Swift.String? = nil,
+                monthSpent: Swift.String,
+                pendingTotal: Swift.String
+            ) {
+                self.id = id
+                self.name = name
+                self.lastFourDigits = lastFourDigits
+                self.cardFlag = cardFlag
+                self.limit = limit
+                self.spendingCap = spendingCap
+                self.monthSpent = monthSpent
+                self.pendingTotal = pendingTotal
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case id
+                case name
+                case lastFourDigits
+                case cardFlag
+                case limit
+                case spendingCap
+                case monthSpent
+                case pendingTotal
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/CreditSummaryResponse`.
+        internal struct CreditSummaryResponse: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/CreditSummaryResponse/month`.
+            internal var month: Swift.String
+            /// - Remark: Generated from `#/components/schemas/CreditSummaryResponse/monthSpent`.
+            internal var monthSpent: Swift.String
+            /// - Remark: Generated from `#/components/schemas/CreditSummaryResponse/pendingTotal`.
+            internal var pendingTotal: Swift.String
+            /// - Remark: Generated from `#/components/schemas/CreditSummaryResponse/cards`.
+            internal var cards: [Components.Schemas.CreditCardSummary]
+            /// Creates a new `CreditSummaryResponse`.
+            ///
+            /// - Parameters:
+            ///   - month:
+            ///   - monthSpent:
+            ///   - pendingTotal:
+            ///   - cards:
+            internal init(
+                month: Swift.String,
+                monthSpent: Swift.String,
+                pendingTotal: Swift.String,
+                cards: [Components.Schemas.CreditCardSummary]
+            ) {
+                self.month = month
+                self.monthSpent = monthSpent
+                self.pendingTotal = pendingTotal
+                self.cards = cards
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case month
+                case monthSpent
+                case pendingTotal
+                case cards
+            }
+        }
         /// - Remark: Generated from `#/components/schemas/LoginResponse`.
         internal struct LoginResponse: Codable, Hashable, Sendable {
             /// JWT Bearer token, expira em 1h
             ///
             /// - Remark: Generated from `#/components/schemas/LoginResponse/token`.
             internal var token: Swift.String?
+            /// Renova a sessão em POST /users/refresh sem pedir a senha. Vale 90 dias e só pode ser usado uma vez
+            ///
+            /// - Remark: Generated from `#/components/schemas/LoginResponse/refreshToken`.
+            internal var refreshToken: Swift.String?
             /// - Remark: Generated from `#/components/schemas/LoginResponse/user`.
             internal var user: Components.Schemas.UserResponse?
             /// - Remark: Generated from `#/components/schemas/LoginResponse/systemPreferences`.
@@ -419,22 +564,26 @@ extension Components {
             ///
             /// - Parameters:
             ///   - token: JWT Bearer token, expira em 1h
+            ///   - refreshToken: Renova a sessão em POST /users/refresh sem pedir a senha. Vale 90 dias e só pode ser usado uma vez
             ///   - user:
             ///   - systemPreferences:
             ///   - paymentPreferences:
             internal init(
                 token: Swift.String? = nil,
+                refreshToken: Swift.String? = nil,
                 user: Components.Schemas.UserResponse? = nil,
                 systemPreferences: Components.Schemas.SystemPreferencesResponse? = nil,
                 paymentPreferences: [Components.Schemas.PaymentPreferenceResponse]? = nil
             ) {
                 self.token = token
+                self.refreshToken = refreshToken
                 self.user = user
                 self.systemPreferences = systemPreferences
                 self.paymentPreferences = paymentPreferences
             }
             internal enum CodingKeys: String, CodingKey {
                 case token
+                case refreshToken
                 case user
                 case systemPreferences
                 case paymentPreferences
@@ -506,6 +655,10 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/CardRegisterInput/limit`.
             internal var limit: Swift.String?
+            /// Teto de gastos no crédito por mês (opcional, null remove). Só vale para cartões com crédito; no débito é salvo como null
+            ///
+            /// - Remark: Generated from `#/components/schemas/CardRegisterInput/spendingCap`.
+            internal var spendingCap: Swift.String?
             /// Validade no formato MM/YY
             ///
             /// - Remark: Generated from `#/components/schemas/CardRegisterInput/expiresIn`.
@@ -525,6 +678,7 @@ extension Components {
             ///   - cardType: 1 = Crédito, 2 = Débito, 3 = Crédito e Débito
             ///   - cardFlag: Bandeira do cartão (ou código numérico)
             ///   - limit: Limite do cartão (mínimo 100). Aceita '5000.00' ou formato BR '5.000,00'. Obrigatório para crédito (1) e crédito e débito (3). No débito (2) é ignorado e salvo como null
+            ///   - spendingCap: Teto de gastos no crédito por mês (opcional, null remove). Só vale para cartões com crédito; no débito é salvo como null
             ///   - expiresIn: Validade no formato MM/YY
             ///   - lastFourDigits: 4 últimos dígitos do cartão
             ///   - bankAccountId: Conta vinculada (opcional). Uma conta pode ter vários cartões. No débito, o gasto sai dela automaticamente; no crédito, identifica a instituição
@@ -533,6 +687,7 @@ extension Components {
                 cardType: Components.Schemas.CardRegisterInput.CardTypePayload,
                 cardFlag: Components.Schemas.CardRegisterInput.CardFlagPayload,
                 limit: Swift.String? = nil,
+                spendingCap: Swift.String? = nil,
                 expiresIn: Swift.String,
                 lastFourDigits: Swift.String,
                 bankAccountId: Swift.Int? = nil
@@ -541,6 +696,7 @@ extension Components {
                 self.cardType = cardType
                 self.cardFlag = cardFlag
                 self.limit = limit
+                self.spendingCap = spendingCap
                 self.expiresIn = expiresIn
                 self.lastFourDigits = lastFourDigits
                 self.bankAccountId = bankAccountId
@@ -550,6 +706,7 @@ extension Components {
                 case cardType
                 case cardFlag
                 case limit
+                case spendingCap
                 case expiresIn
                 case lastFourDigits
                 case bankAccountId
@@ -585,6 +742,10 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/CardUpdateInput/limit`.
             internal var limit: Swift.String?
+            /// Teto de gastos no crédito por mês (opcional, null remove). Só vale para cartões com crédito; no débito é salvo como null
+            ///
+            /// - Remark: Generated from `#/components/schemas/CardUpdateInput/spendingCap`.
+            internal var spendingCap: Swift.String?
             /// Nova data de expiração (Opcional)
             ///
             /// - Remark: Generated from `#/components/schemas/CardUpdateInput/expiresIn`.
@@ -605,6 +766,7 @@ extension Components {
             ///   - cardType: Tipo do cartão (Opcional)
             ///   - cardFlag: Bandeira (Opcional)
             ///   - limit: Novo limite (Opcional). Se o cartão ficar só débito, o limite é zerado para null. Se ficar com crédito, precisa ter limite
+            ///   - spendingCap: Teto de gastos no crédito por mês (opcional, null remove). Só vale para cartões com crédito; no débito é salvo como null
             ///   - expiresIn: Nova data de expiração (Opcional)
             ///   - lastFourDigits: Últimos 4 dígitos (Opcional)
             ///   - bankAccountId: Nova conta vinculada, ou null para desvincular (Opcional). Vale só para gastos novos: os já lançados continuam na conta em que foram feitos
@@ -614,6 +776,7 @@ extension Components {
                 cardType: Components.Schemas.CardUpdateInput.CardTypePayload? = nil,
                 cardFlag: Swift.String? = nil,
                 limit: Swift.String? = nil,
+                spendingCap: Swift.String? = nil,
                 expiresIn: Swift.String? = nil,
                 lastFourDigits: Swift.String? = nil,
                 bankAccountId: Swift.Int? = nil
@@ -623,6 +786,7 @@ extension Components {
                 self.cardType = cardType
                 self.cardFlag = cardFlag
                 self.limit = limit
+                self.spendingCap = spendingCap
                 self.expiresIn = expiresIn
                 self.lastFourDigits = lastFourDigits
                 self.bankAccountId = bankAccountId
@@ -633,6 +797,7 @@ extension Components {
                 case cardType
                 case cardFlag
                 case limit
+                case spendingCap
                 case expiresIn
                 case lastFourDigits
                 case bankAccountId

@@ -4,6 +4,7 @@ import SwiftUI
 /// O que entra aqui vira rascunho para revisar no Thryve web.
 struct HomeView: View {
     @Environment(SessionStore.self) private var session
+    @Environment(\.scenePhase) private var scenePhase
     @AppStorage(AppTheme.storageKey) private var theme = AppTheme.dark
 
     let user: AuthenticatedUser
@@ -11,12 +12,14 @@ struct HomeView: View {
     @State private var recorder = VoiceRecorder()
     @State private var typed = ""
     @State private var savingPhrase: String?
+    @State private var isUploading = false
     @State private var saved: SavedExpenseDraft?
     @State private var savedCount = 0
     @State private var message: String?
     @FocusState private var isTyping: Bool
 
     private let recordingRequest = RecordingRequest.shared
+    private let pending = PendingExpenses.shared
 
     private var isBusy: Bool {
         recorder.state != .idle || savingPhrase != nil
@@ -78,6 +81,11 @@ struct HomeView: View {
         .sensoryFeedback(.success, trigger: savedCount)
         .task {
             recorder.onAutoStop = { Task { await finishRecording() } }
+            await pending.flush(using: session.client)
+        }
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active else { return }
+            Task { await pending.flush(using: session.client) }
         }
         .onChange(of: recordingRequest.isPending, initial: true) { _, isPending in
             guard isPending else { return }
@@ -138,9 +146,11 @@ struct HomeView: View {
                 }
             } else if let savingPhrase {
                 phrase(savingPhrase)
-                hint("Salvando…")
+                // Só diz que está salvando depois de a frase passar na conferência.
+                hint(isUploading ? "Salvando na nuvem…" : "Processando informações…")
             } else if recorder.state == .finishing {
                 phrase(recorder.transcript)
+                hint("Processando informações…")
             } else if let message {
                 Text(message)
                     .font(.subheadline)
@@ -152,6 +162,15 @@ struct HomeView: View {
                 hint(summary(of: saved))
             } else {
                 hint("Toque e diga o que você gastou")
+            }
+
+            if !pending.items.isEmpty {
+                Label(
+                    pending.items.count == 1 ? "1 gasto aguardando envio" : "\(pending.items.count) gastos aguardando envio",
+                    systemImage: "arrow.up.circle"
+                )
+                .font(.footnote)
+                .foregroundStyle(.secondary)
             }
         }
         .animation(.easeOut(duration: 0.2), value: recorder.transcript)
@@ -199,7 +218,7 @@ struct HomeView: View {
 
     private func summary(of draft: SavedExpenseDraft) -> String {
         let parts = [
-            draft.amount.map { $0.formatted(.currency(code: "BRL").locale(Locale(identifier: "pt_BR"))) },
+            draft.amount.formatted(.currency(code: "BRL").locale(Locale(identifier: "pt_BR"))),
             draft.description,
             draft.cardName ?? draft.accountName,
         ].compactMap(\.self)
@@ -248,11 +267,23 @@ struct HomeView: View {
 
     private func save(_ phrase: String) async {
         savingPhrase = phrase
-        defer { savingPhrase = nil }
+        isUploading = false
+        defer {
+            savingPhrase = nil
+            isUploading = false
+        }
         do {
-            saved = try await ExpenseDraftService(client: session.client).save(transcript: phrase)
+            saved = try await ExpenseDraftService(client: session.client).save(transcript: phrase) {
+                isUploading = true
+            }
             savedCount += 1
+            await pending.flush(using: session.client)
+        } catch ExpenseDraftError.connection where ExpenseDraftService.mightBeExpense(phrase) {
+            pending.add(phrase)
+            message = "Sem conexão. Guardei o gasto e envio assim que der."
         } catch ExpenseDraftError.sessionExpired {
+            // A sessão acabou (90 dias sem usar ou saiu em outro lugar): guarda e manda para o login.
+            if ExpenseDraftService.mightBeExpense(phrase) { pending.add(phrase) }
             session.signOut()
         } catch {
             message = (error as? ExpenseDraftError ?? .unexpected).errorDescription

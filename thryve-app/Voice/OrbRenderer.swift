@@ -61,6 +61,9 @@ private struct Grain {
 final class OrbRenderer: NSObject, MTKViewDelegate {
     var spectrum = VoiceSpectrum.silent
     var isLight = false
+    /// "Reduzir Movimento" ligado: tudo anda a um quarto da velocidade e as sílabas não dão
+    /// tranco; a voz aparece só no brilho.
+    var reduceMotion = false
     var state = OrbState.idle {
         didSet {
             guard state != oldValue else { return }
@@ -109,6 +112,8 @@ final class OrbRenderer: NSObject, MTKViewDelegate {
     private var process = 0.0
     private var saved = 0.0
     private var clock = 0.0
+    /// Relógio das animações: igual ao `clock`, mais lento com "Reduzir Movimento".
+    private var animationClock = 0.0
     private var stateSince = 0.0
     private var lastFrame: CFTimeInterval?
 
@@ -169,8 +174,10 @@ final class OrbRenderer: NSObject, MTKViewDelegate {
         let elapsed = lastFrame.map { min(now - $0, 0.1) } ?? 0
         lastFrame = now
         clock += elapsed
+        let motion = reduceMotion ? 0.25 : 1
+        animationClock += elapsed * motion
         advance(by: elapsed)
-        moveGrains(by: Float(elapsed))
+        moveGrains(by: Float(elapsed * motion))
 
         frameSlots.wait()
         frameIndex = (frameIndex + 1) % Self.framesInFlight
@@ -190,9 +197,9 @@ final class OrbRenderer: NSObject, MTKViewDelegate {
             width: Float(view.drawableSize.width),
             height: Float(view.drawableSize.height),
             scale: Float(view.contentScaleFactor),
-            time: Float(clock.truncatingRemainder(dividingBy: 3600)),
+            time: Float(animationClock.truncatingRemainder(dividingBy: 3600)),
             phase: Float(phase.truncatingRemainder(dividingBy: 1000)),
-            energy: Float(shownEnergy),
+            energy: Float(shownEnergy * (reduceMotion ? 0.5 : 1)),
             low: Float(shownSpectrum.x),
             mid: Float(shownSpectrum.y),
             high: Float(shownSpectrum.z),
@@ -245,13 +252,13 @@ final class OrbRenderer: NSObject, MTKViewDelegate {
         let showsCheck = state == .saved && clock - stateSince < Self.savedHold
         follow(&saved, to: showsCheck ? 1 : 0, up: 7, down: 3)
 
-        phase += elapsed * (0.25 + 2.2 * shownEnergy * listen)
+        phase += elapsed * (reduceMotion ? 0.25 : 1) * (0.25 + 2.2 * shownEnergy * listen)
     }
 
     private func play(level: Double) {
         targetEnergy = level
         // Sílaba: o volume pulou acima da média recente.
-        if level - averageLevel > 0.12, pulseAge > 0.12 {
+        if !reduceMotion, level - averageLevel > 0.12, pulseAge > 0.12 {
             pulseAge = 0
             pulseAmp = min(1, 0.5 + level)
         }
@@ -303,7 +310,7 @@ final class OrbRenderer: NSObject, MTKViewDelegate {
     }
 
     private func writeGrains(into buffer: MTLBuffer) {
-        let time = Float(clock.truncatingRemainder(dividingBy: 3600))
+        let time = Float(animationClock.truncatingRemainder(dividingBy: 3600))
         let active = Float(shownEnergy * listen)
         let target = buffer.contents().bindMemory(to: SIMD4<Float>.self, capacity: Self.grainCount)
         for index in grains.indices {

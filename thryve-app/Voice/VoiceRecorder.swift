@@ -54,11 +54,13 @@ final class VoiceRecorder {
     private(set) var levelSequence = 0
     private(set) var spectrum = VoiceSpectrum.silent
 
-    /// Depois de ouvir alguma coisa, esse tempo calado encerra a gravação.
+    /// Depois da última palavra reconhecida, esse tempo sem palavras novas encerra a gravação.
+    /// Conta pelas palavras e não pelo volume: barulho de fundo não segura o microfone aberto.
     private static let silenceTimeout: TimeInterval = 1.8
-    /// Sem ouvir nada, desiste depois desse tempo.
+    /// Sem nenhuma palavra, desiste depois desse tempo.
     private static let noSpeechTimeout: TimeInterval = 8
-    private static let voiceThreshold = 0.22
+    /// Limite de uma gravação, mesmo falando sem parar.
+    private static let maxDuration: TimeInterval = 30
     private static let locale = Locale(identifier: "pt-BR")
 
     private var finalizedText = ""
@@ -71,7 +73,7 @@ final class VoiceRecorder {
     private var readings: AsyncStream<VoiceReading>.Continuation?
     private var silenceTask: Task<Void, Never>?
     private var startedAt = Date.now
-    private var lastVoiceAt: Date?
+    private var lastWordsAt: Date?
 
     /// Chamado quando a gravação para sozinha pelo silêncio.
     var onAutoStop: (() -> Void)?
@@ -132,7 +134,7 @@ final class VoiceRecorder {
             self.analyzer = analyzer
             input = continuation
             startedAt = .now
-            lastVoiceAt = nil
+            lastWordsAt = nil
             state = .listening
             watchSilence()
         } catch {
@@ -170,7 +172,11 @@ final class VoiceRecorder {
         } else {
             volatileText = text
         }
-        transcript = (finalizedText + volatileText).trimmingCharacters(in: .whitespacesAndNewlines)
+        let updated = (finalizedText + volatileText).trimmingCharacters(in: .whitespacesAndNewlines)
+        if updated != transcript, !updated.isEmpty {
+            lastWordsAt = .now
+        }
+        transcript = updated
     }
 
     private func update(with reading: VoiceReading) {
@@ -179,9 +185,6 @@ final class VoiceRecorder {
         levelSpacing = reading.spacing
         levelSequence += 1
         spectrum = reading.spectrum
-        if reading.levels.contains(where: { $0 > Self.voiceThreshold }) {
-            lastVoiceAt = .now
-        }
     }
 
     private func watchSilence() {
@@ -191,9 +194,10 @@ final class VoiceRecorder {
                 guard let self, self.state == .listening else { return }
 
                 let now = Date.now
-                let silentAfterSpeech = self.lastVoiceAt.map { now.timeIntervalSince($0) > Self.silenceTimeout } ?? false
-                let neverSpoke = self.lastVoiceAt == nil && now.timeIntervalSince(self.startedAt) > Self.noSpeechTimeout
-                if (silentAfterSpeech && !self.transcript.isEmpty) || neverSpoke {
+                let elapsed = now.timeIntervalSince(self.startedAt)
+                let quietAfterWords = self.lastWordsAt.map { now.timeIntervalSince($0) > Self.silenceTimeout } ?? false
+                let neverSpoke = self.lastWordsAt == nil && elapsed > Self.noSpeechTimeout
+                if quietAfterWords || neverSpoke || elapsed > Self.maxDuration {
                     self.onAutoStop?()
                     return
                 }
