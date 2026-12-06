@@ -18,9 +18,10 @@ struct OrbView: View {
     var voice: OrbVoice
 
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        OrbMetalView(state: state, voice: voice, isLight: colorScheme == .light)
+        OrbMetalView(state: state, voice: voice, isLight: colorScheme == .light, reduceMotion: reduceMotion)
             .aspectRatio(1, contentMode: .fit)
             .accessibilityHidden(true)
     }
@@ -30,6 +31,7 @@ private struct OrbMetalView: UIViewRepresentable {
     var state: OrbState
     var voice: OrbVoice
     var isLight: Bool
+    var reduceMotion: Bool
 
     final class Coordinator {
         var renderer: OrbRenderer?
@@ -59,12 +61,14 @@ private struct OrbMetalView: UIViewRepresentable {
         guard let renderer = context.coordinator.renderer else { return }
         renderer.state = state
         renderer.isLight = isLight
+        renderer.reduceMotion = reduceMotion
         renderer.spectrum = voice.spectrum
         if voice.sequence != context.coordinator.lastSequence {
             context.coordinator.lastSequence = voice.sequence
             renderer.enqueue(levels: voice.levels, spacing: voice.spacing)
         }
-        // 120 Hz só enquanto ouve; parada, 60 Hz basta e poupa bateria.
-        view.preferredFramesPerSecond = state == .listening ? 120 : 60
+        // 120 Hz só enquanto ouve; parada, 60 Hz basta e poupa bateria. Com movimento
+        // reduzido, a animação lenta não precisa de mais que 30.
+        view.preferredFramesPerSecond = reduceMotion ? 30 : state == .listening ? 120 : 60
     }
 }

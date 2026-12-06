@@ -167,6 +167,130 @@ internal struct Client: APIProtocol {
             }
         )
     }
+    /// Renovar a sessão com o refresh token
+    ///
+    /// Devolve um JWT novo e um refresh token novo. O refresh token enviado deixa de valer (rotação)
+    ///
+    /// - Remark: HTTP `POST /users/refresh`.
+    /// - Remark: Generated from `#/paths//users/refresh/post`.
+    internal func postUsersRefresh(_ input: Operations.PostUsersRefresh.Input) async throws -> Operations.PostUsersRefresh.Output {
+        try await client.send(
+            input: input,
+            forOperation: Operations.PostUsersRefresh.id,
+            serializer: { input in
+                let path = try converter.renderedPath(
+                    template: "/users/refresh",
+                    parameters: []
+                )
+                var request: HTTPTypes.HTTPRequest = .init(
+                    soar_path: path,
+                    method: .post
+                )
+                suppressMutabilityWarning(&request)
+                converter.setAcceptHeader(
+                    in: &request.headerFields,
+                    contentTypes: input.headers.accept
+                )
+                let body: OpenAPIRuntime.HTTPBody?
+                switch input.body {
+                case let .json(value):
+                    body = try converter.setRequiredRequestBodyAsJSON(
+                        value,
+                        headerFields: &request.headerFields,
+                        contentType: "application/json; charset=utf-8"
+                    )
+                }
+                return (request, body)
+            },
+            deserializer: { response, responseBody in
+                switch response.status.code {
+                case 200:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.PostUsersRefresh.Output.Ok.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Components.Schemas.RefreshTokenResponse.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .ok(.init(body: body))
+                case 400:
+                    return .badRequest(.init())
+                case 401:
+                    return .unauthorized(.init())
+                default:
+                    return .undocumented(
+                        statusCode: response.status.code,
+                        .init(
+                            headerFields: response.headerFields,
+                            body: responseBody
+                        )
+                    )
+                }
+            }
+        )
+    }
+    /// Encerrar a sessão do aparelho
+    ///
+    /// Invalida o refresh token. Um token desconhecido também responde 204
+    ///
+    /// - Remark: HTTP `POST /users/logout`.
+    /// - Remark: Generated from `#/paths//users/logout/post`.
+    internal func postUsersLogout(_ input: Operations.PostUsersLogout.Input) async throws -> Operations.PostUsersLogout.Output {
+        try await client.send(
+            input: input,
+            forOperation: Operations.PostUsersLogout.id,
+            serializer: { input in
+                let path = try converter.renderedPath(
+                    template: "/users/logout",
+                    parameters: []
+                )
+                var request: HTTPTypes.HTTPRequest = .init(
+                    soar_path: path,
+                    method: .post
+                )
+                suppressMutabilityWarning(&request)
+                let body: OpenAPIRuntime.HTTPBody?
+                switch input.body {
+                case let .json(value):
+                    body = try converter.setRequiredRequestBodyAsJSON(
+                        value,
+                        headerFields: &request.headerFields,
+                        contentType: "application/json; charset=utf-8"
+                    )
+                }
+                return (request, body)
+            },
+            deserializer: { response, responseBody in
+                switch response.status.code {
+                case 204:
+                    return .noContent(.init())
+                case 400:
+                    return .badRequest(.init())
+                default:
+                    return .undocumented(
+                        statusCode: response.status.code,
+                        .init(
+                            headerFields: response.headerFields,
+                            body: responseBody
+                        )
+                    )
+                }
+            }
+        )
+    }
     /// Obter informações do usuário autenticado
     ///
     /// - Remark: HTTP `GET /users/me`.
@@ -595,6 +719,79 @@ internal struct Client: APIProtocol {
                 switch response.status.code {
                 case 200:
                     return .ok(.init())
+                case 401:
+                    return .unauthorized(.init())
+                default:
+                    return .undocumented(
+                        statusCode: response.status.code,
+                        .init(
+                            headerFields: response.headerFields,
+                            body: responseBody
+                        )
+                    )
+                }
+            }
+        )
+    }
+    /// Resumo do crédito por cartão num mês
+    ///
+    /// Para cada cartão com crédito: gastos no crédito com data no mês (a fatura do mês seguinte), tudo que está pendente e o teto. Sem month, usa o mês atual
+    ///
+    /// - Remark: HTTP `GET /cards/credit-summary`.
+    /// - Remark: Generated from `#/paths//cards/credit-summary/get`.
+    internal func getCardsCreditSummary(_ input: Operations.GetCardsCreditSummary.Input) async throws -> Operations.GetCardsCreditSummary.Output {
+        try await client.send(
+            input: input,
+            forOperation: Operations.GetCardsCreditSummary.id,
+            serializer: { input in
+                let path = try converter.renderedPath(
+                    template: "/cards/credit-summary",
+                    parameters: []
+                )
+                var request: HTTPTypes.HTTPRequest = .init(
+                    soar_path: path,
+                    method: .get
+                )
+                suppressMutabilityWarning(&request)
+                try converter.setQueryItemAsURI(
+                    in: &request,
+                    style: .form,
+                    explode: true,
+                    name: "month",
+                    value: input.query.month
+                )
+                converter.setAcceptHeader(
+                    in: &request.headerFields,
+                    contentTypes: input.headers.accept
+                )
+                return (request, nil)
+            },
+            deserializer: { response, responseBody in
+                switch response.status.code {
+                case 200:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.GetCardsCreditSummary.Output.Ok.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Components.Schemas.CreditSummaryResponse.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .ok(.init(body: body))
+                case 400:
+                    return .badRequest(.init())
                 case 401:
                     return .unauthorized(.init())
                 default:

@@ -4,20 +4,29 @@ import OpenAPIRuntime
 enum ExpenseDraftError: LocalizedError {
     case sessionExpired
     case connection
+    case notAnExpense
     case unexpected
 
     var errorDescription: String? {
         switch self {
         case .sessionExpired: "Sua sessão expirou. Entre de novo."
         case .connection: "Não foi possível conectar. Verifique sua internet."
+        case .notAnExpense: "Não entendi o valor do gasto. Diga quanto e com o quê, por exemplo: “25 reais no almoço”."
         case .unexpected: "Não foi possível salvar o gasto. Tente de novo."
         }
     }
 }
 
+extension ExpenseDraftError {
+    /// Falhas que passam sozinhas: vale guardar o gasto e tentar de novo depois.
+    var isRecoverable: Bool {
+        self == .connection || self == .sessionExpired
+    }
+}
+
 struct SavedExpenseDraft: Sendable {
     let transcript: String
-    let amount: Decimal?
+    let amount: Decimal
     let description: String?
     let date: Date
     let categoryName: String?
@@ -30,7 +39,31 @@ struct SavedExpenseDraft: Sendable {
 struct ExpenseDraftService: Sendable {
     let client: Client
 
-    func save(transcript: String) async throws -> SavedExpenseDraft {
+    /// Vale guardar para enviar depois? Sem internet não dá para interpretar a frase, então a
+    /// conferência é simples: tem algarismo ou número por extenso.
+    static func mightBeExpense(_ transcript: String) -> Bool {
+        let words = transcript
+            .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "pt_BR"))
+            .split { !$0.isLetter && !$0.isNumber }
+        return words.contains { word in word.contains(where: \.isNumber) || numberWords.contains(String(word)) }
+    }
+
+    private static let numberWords: Set<String> = [
+        "um", "uma", "dois", "duas", "tres", "quatro", "cinco", "seis", "sete", "oito", "nove", "dez",
+        "onze", "doze", "treze", "quatorze", "catorze", "quinze", "dezesseis", "dezessete", "dezoito", "dezenove",
+        "vinte", "trinta", "quarenta", "cinquenta", "sessenta", "setenta", "oitenta", "noventa",
+        "cem", "cento", "duzentos", "trezentos", "quatrocentos", "quinhentos", "seiscentos", "setecentos",
+        "oitocentos", "novecentos", "mil", "reais", "real", "centavos",
+    ]
+
+    /// `spokenAt` é quando a frase foi dita: um gasto guardado sem internet e enviado no dia
+    /// seguinte mantém o "ontem" e o "hoje" de quando foi falado. `onValidated` avisa quando a
+    /// frase passou na conferência e o envio para a API vai começar.
+    func save(
+        transcript: String,
+        spokenAt: Date = .now,
+        onValidated: (@MainActor () -> Void)? = nil
+    ) async throws -> SavedExpenseDraft {
         let context = try await loadContext()
         let mentions = ExplicitMentions(transcript: transcript, context: context)
 
@@ -39,13 +72,14 @@ struct ExpenseDraftService: Sendable {
             interpreted = try? await ExpenseInterpreter().interpret(transcript, categories: context.categories)
         }
 
-        let amount = interpreted?.amount ?? mentions.amount
-        let date = Calendar.current.date(byAdding: .day, value: -(mentions.daysAgo ?? 0), to: .now) ?? .now
+        // Sem valor não é gasto: "pão com batata" sozinho não vira rascunho.
+        guard let amount = interpreted?.amount ?? mentions.amount else { throw ExpenseDraftError.notAnExpense }
+        let date = Calendar.current.date(byAdding: .day, value: -(mentions.daysAgo ?? 0), to: spokenAt) ?? spokenAt
 
         let input = Components.Schemas.ExpenseDraftInput(
             transcript: transcript,
             description: interpreted?.description,
-            amount: amount.map(Self.apiAmount),
+            amount: Self.apiAmount(amount),
             date: Self.apiDate(date),
             expenseKind: ._1,
             categoryId: interpreted?.categoryId,
@@ -53,6 +87,7 @@ struct ExpenseDraftService: Sendable {
             paymentMethodId: mentions.paymentMethodId,
             cardId: mentions.cardId
         )
+        await onValidated?()
         try await register(input)
 
         return SavedExpenseDraft(

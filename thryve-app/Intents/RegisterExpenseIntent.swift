@@ -11,30 +11,32 @@ struct RegisterExpenseIntent: AppIntent {
     var phrase: String
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        let tokenStore = TokenStore()
-        guard tokenStore.read() != nil else { throw RegisterExpenseIntentError.signedOut }
-
         let transcript = phrase.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !transcript.isEmpty else { throw RegisterExpenseIntentError.emptyPhrase }
 
-        let draft: SavedExpenseDraft
+        let tokenStore = TokenStore()
+        let signedIn = tokenStore.read() != nil || tokenStore.readRefresh() != nil
+        let client = APIClient.make(tokenStore: tokenStore)
         do {
-            draft = try await ExpenseDraftService(client: APIClient.make(tokenStore: tokenStore)).save(transcript: transcript)
+            guard signedIn else { throw ExpenseDraftError.sessionExpired }
+            let draft = try await ExpenseDraftService(client: client).save(transcript: transcript)
+            await PendingExpenses.shared.flush(using: client)
+            return .result(dialog: Self.dialog(for: draft))
+        } catch let error as ExpenseDraftError where error.isRecoverable && ExpenseDraftService.mightBeExpense(transcript) {
+            // Não deu para enviar agora: guarda no aparelho e envia na próxima vez que der.
+            await PendingExpenses.shared.add(transcript)
+            return .result(dialog: error == .connection
+                ? "Sem conexão agora. Guardei o gasto e envio assim que der."
+                : "Guardei o gasto. Abra o Thryve e entre na sua conta para enviar.")
         } catch ExpenseDraftError.sessionExpired {
             throw RegisterExpenseIntentError.signedOut
         } catch {
             throw RegisterExpenseIntentError.failed(error as? ExpenseDraftError ?? .unexpected)
         }
-
-        return .result(dialog: Self.dialog(for: draft))
     }
 
     private static func dialog(for draft: SavedExpenseDraft) -> IntentDialog {
-        guard let amount = draft.amount else {
-            return "Anotei o gasto, mas não entendi o valor. Ele ficou nos rascunhos para você revisar."
-        }
-
-        let value = amount.formatted(.currency(code: "BRL").locale(Locale(identifier: "pt_BR")))
+        let value = draft.amount.formatted(.currency(code: "BRL").locale(Locale(identifier: "pt_BR")))
         guard let description = draft.description else {
             return "Anotado: \(value). Ficou nos rascunhos para revisar."
         }

@@ -58,7 +58,7 @@ final class SessionStore {
     }
 
     func restore() async {
-        guard tokenStore.read() != nil else {
+        guard tokenStore.read() != nil || tokenStore.readRefresh() != nil else {
             state = .signedOut
             return
         }
@@ -97,7 +97,7 @@ final class SessionStore {
                   let token = body.token,
                   let user = AuthenticatedUser(body.user)
             else { throw LoginError.unexpected }
-            tokenStore.save(token)
+            tokenStore.save(token, refreshToken: body.refreshToken)
             state = .signedIn(user)
         case .unauthorized:
             throw LoginError.invalidCredentials
@@ -109,6 +109,11 @@ final class SessionStore {
     }
 
     func signOut() {
+        // Avisa a API para invalidar a sessão deste aparelho; sem internet, ela vence sozinha em 90 dias.
+        if let refreshToken = tokenStore.readRefresh() {
+            let client = APIClient.makePublic()
+            Task { _ = try? await client.postUsersLogout(body: .json(.init(refreshToken: refreshToken))) }
+        }
         tokenStore.delete()
         state = .signedOut
     }
