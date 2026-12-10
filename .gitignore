@@ -1,0 +1,2 @@
+# Prints e logs do Playwright (MCP) gerados ao testar o web
+.playwright-mcp/

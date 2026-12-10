@@ -5,7 +5,6 @@ struct ExplicitMentions {
     private(set) var paymentMethodId: Int?
     private(set) var cardId: Int?
     private(set) var accountId: Int?
-    private(set) var amount: Decimal?
 
     private static let genericWords: Set<String> = [
         "cartao", "card", "bank", "banco", "conta", "corrente", "poupanca", "credito", "debito", "de", "do", "da", "e",
@@ -55,9 +54,6 @@ struct ExplicitMentions {
             case .creditAndDebit, nil: break
             }
         }
-
-        let cardDigits = Set(context.cards.map(\.lastFourDigits))
-        amount = Self.amount(in: transcript, ignoring: cardDigits)
     }
 
     private static func normalized(_ text: String) -> String {
@@ -70,19 +66,5 @@ struct ExplicitMentions {
 
     private static func significantWords(in name: String) -> Set<String> {
         words(in: name).filter { $0.count >= 2 && !genericWords.contains($0) }
-    }
-
-    private static func amount(in text: String, ignoring cardDigits: Set<String>) -> Decimal? {
-        let pattern = /(?:^|[^\p{L}\d.,])(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d{1,2}))?(?![\p{L}\d])/
-        for match in text.matches(of: pattern) {
-            let integer = String(match.output.1).replacingOccurrences(of: ".", with: "")
-            guard !cardDigits.contains(integer) else { continue }
-
-            let cents = match.output.2.map(String.init) ?? "0"
-            if let value = Decimal(string: "\(integer).\(cents)", locale: Locale(identifier: "en_US_POSIX")), value > 0 {
-                return value
-            }
-        }
-        return nil
     }
 }
