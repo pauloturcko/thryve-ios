@@ -6,6 +6,7 @@ struct ExpenseInterpreter {
         var amount: Decimal?
         var description: String?
         var categoryId: Int?
+        var isExpense: Bool?
     }
 
     private static let noCategory = "Nenhuma"
@@ -23,6 +24,11 @@ struct ExpenseInterpreter {
         let names = Array(Set(categories.map(\.name)).subtracting([Self.noCategory])).sorted()
         let category = DynamicGenerationSchema(name: "Categoria", anyOf: [Self.noCategory] + names)
         let expense = DynamicGenerationSchema(name: "Gasto", properties: [
+            .init(
+                name: "ehGasto",
+                description: "true se a frase conta dinheiro gasto ou pago (compra, conta, pix, transferência). false para qualquer outra coisa, como bateria, horário, idade ou distância.",
+                schema: DynamicGenerationSchema(type: Bool.self)
+            ),
             .init(
                 name: "valor",
                 description: "Valor gasto em reais, só o número com ponto decimal (ex.: 23.9 para 'vinte e três e noventa'). 0 se a frase não disser um valor.",
@@ -51,11 +57,13 @@ struct ExpenseInterpreter {
         let amount = (try? content.value(Double.self, forProperty: "valor")).flatMap(Self.amount)
         let description = (try? content.value(String.self, forProperty: "descricao")).flatMap(Self.description)
         let categoryName = try? content.value(String.self, forProperty: "categoria")
+        let isExpense = try? content.value(Bool.self, forProperty: "ehGasto")
 
         return Result(
             amount: amount,
             description: description,
-            categoryId: categories.first { $0.name == categoryName }?.id
+            categoryId: categories.first { $0.name == categoryName }?.id,
+            isExpense: isExpense
         )
     }
 

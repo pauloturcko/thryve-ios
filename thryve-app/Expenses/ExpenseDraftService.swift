@@ -11,7 +11,7 @@ enum ExpenseDraftError: LocalizedError {
         switch self {
         case .sessionExpired: "Sua sessão expirou. Entre de novo."
         case .connection: "Não foi possível conectar. Verifique sua internet."
-        case .notAnExpense: "Não entendi o valor do gasto. Diga quanto e com o quê, por exemplo: “25 reais no almoço”."
+        case .notAnExpense: "Não encontrei um gasto nessa frase. Diga quanto gastou, por exemplo: “25 reais no almoço”."
         case .unexpected: "Não foi possível salvar o gasto. Tente de novo."
         }
     }
@@ -39,22 +39,11 @@ struct SavedExpenseDraft: Sendable {
 struct ExpenseDraftService: Sendable {
     let client: Client
 
-    /// Vale guardar para enviar depois? Sem internet não dá para interpretar a frase, então a
-    /// conferência é simples: tem algarismo ou número por extenso.
+    /// Vale guardar para enviar depois? Sem internet não dá para perguntar ao modelo, então vale
+    /// só a leitura da frase: valor em dinheiro e alguma pista de gasto.
     static func mightBeExpense(_ transcript: String) -> Bool {
-        let words = transcript
-            .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "pt_BR"))
-            .split { !$0.isLetter && !$0.isNumber }
-        return words.contains { word in word.contains(where: \.isNumber) || numberWords.contains(String(word)) }
+        SpokenExpense(transcript).looksLikeExpense
     }
-
-    private static let numberWords: Set<String> = [
-        "um", "uma", "dois", "duas", "tres", "quatro", "cinco", "seis", "sete", "oito", "nove", "dez",
-        "onze", "doze", "treze", "quatorze", "catorze", "quinze", "dezesseis", "dezessete", "dezoito", "dezenove",
-        "vinte", "trinta", "quarenta", "cinquenta", "sessenta", "setenta", "oitenta", "noventa",
-        "cem", "cento", "duzentos", "trezentos", "quatrocentos", "quinhentos", "seiscentos", "setecentos",
-        "oitocentos", "novecentos", "mil", "reais", "real", "centavos",
-    ]
 
     /// `spokenAt` é quando a frase foi dita: um gasto guardado sem internet e enviado no dia
     /// seguinte mantém o "ontem" e o "hoje" de quando foi falado. `onValidated` avisa quando a
@@ -66,19 +55,30 @@ struct ExpenseDraftService: Sendable {
     ) async throws -> SavedExpenseDraft {
         let context = try await loadContext()
         let mentions = ExplicitMentions(transcript: transcript, context: context)
+        let spoken = SpokenExpense(
+            transcript,
+            cardDigits: Set(context.cards.map(\.lastFourDigits)),
+            ignoredNames: context.cards.map(\.name) + context.accounts.map(\.name)
+        )
 
         var interpreted: ExpenseInterpreter.Result?
         if ExpenseInterpreter.isAvailable {
             interpreted = try? await ExpenseInterpreter().interpret(transcript, categories: context.categories)
         }
 
-        // Sem valor não é gasto: "pão com batata" sozinho não vira rascunho.
-        guard let amount = interpreted?.amount ?? mentions.amount else { throw ExpenseDraftError.notAnExpense }
+        // Só o valor é obrigatório, e a frase precisa falar de gasto: "pão com batata" e "10% de
+        // bateria" não viram rascunho. A leitura da frase decide; o modelo só confirma frases curtas
+        // ("Uber 23,50") e acha o valor quando ela já tem pista de gasto mas o número escapou.
+        let isExpense = spoken.hasExpenseCue
+            || interpreted?.isExpense == true
+            || (spoken.isTerse && interpreted?.isExpense != false)
+        let amount = spoken.amount ?? (spoken.hasExpenseCue ? interpreted?.amount : nil)
+        guard isExpense, let amount else { throw ExpenseDraftError.notAnExpense }
         let date = Calendar.current.date(byAdding: .day, value: -(mentions.daysAgo ?? 0), to: spokenAt) ?? spokenAt
 
         let input = Components.Schemas.ExpenseDraftInput(
             transcript: transcript,
-            description: interpreted?.description,
+            description: interpreted?.description ?? spoken.description,
             amount: Self.apiAmount(amount),
             date: Self.apiDate(date),
             expenseKind: ._1,

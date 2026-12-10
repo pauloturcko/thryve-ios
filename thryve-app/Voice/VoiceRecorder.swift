@@ -56,7 +56,7 @@ final class VoiceRecorder {
 
     /// Depois da última palavra reconhecida, esse tempo sem palavras novas encerra a gravação.
     /// Conta pelas palavras e não pelo volume: barulho de fundo não segura o microfone aberto.
-    private static let silenceTimeout: TimeInterval = 1.8
+    private static let silenceTimeout: TimeInterval = 2.5
     /// Sem nenhuma palavra, desiste depois desse tempo.
     private static let noSpeechTimeout: TimeInterval = 8
     /// Limite de uma gravação, mesmo falando sem parar.
